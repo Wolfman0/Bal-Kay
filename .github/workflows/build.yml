@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip'i ac
+        run: |
+          ZIP=$(ls *.zip | head -n1)
+          echo "Zip: $ZIP"
+          mkdir -p src
+          unzip -q "$ZIP" -d src
+          PROJ=$(dirname "$(find src -name settings.gradle.kts | head -n1)")
+          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Derle
+        run: gradle assembleDebug --no-daemon -p "$PROJ"
+
+      - name: APK adini duzenle
+        run: cp "$PROJ"/app/build/outputs/apk/debug/*.apk BalKayit.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BalKayit-APK
+          path: BalKayit.apk
+
+      - name: Release olustur
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Bal Kayit build ${{ github.run_number }}
+          files: BalKayit.apk
